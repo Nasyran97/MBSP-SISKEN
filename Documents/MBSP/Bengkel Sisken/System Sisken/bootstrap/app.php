@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Middleware\CheckBengkelLogin;
 use App\Http\Middleware\CheckLoginSession;
 use App\Http\Middleware\NoCache;
 use Illuminate\Foundation\Application;
@@ -17,6 +18,7 @@ return Application::configure(basePath: dirname(__DIR__))
         $middleware->alias([
             'nocache'       => NoCache::class,
             'check.login'   => CheckLoginSession::class,
+            'check.bengkel' => CheckBengkelLogin::class,
         ]);
     })
     ->withExceptions(function (Exceptions $exceptions): void {

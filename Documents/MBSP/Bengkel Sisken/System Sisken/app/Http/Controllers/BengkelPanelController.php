@@ -2,7 +2,9 @@
 
 namespace App\Http\Controllers;
 
+use App\Helpers\BengkelPanelAccountHelper;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Crypt;
 use Illuminate\Support\Facades\DB;
 
 class BengkelPanelController extends Controller
@@ -91,7 +93,7 @@ class BengkelPanelController extends Controller
                 ->with('error', 'Bengkel panel ini telah wujud.');
         }
 
-        DB::connection('oracle')->table('BENGKEL_PANEL')->insert([
+        $newId = DB::connection('oracle')->table('BENGKEL_PANEL')->insertGetId([
             'NAMA_PANEL'   => $nama,
             'KOD_PANEL'    => $this->generateKod($nama),
             'NAMA_RINGKAS' => $request->nama_ringkas,
@@ -108,10 +110,63 @@ class BengkelPanelController extends Controller
             'CREATED_BY'   => session('nostaff'),
             'CREATED_AT'   => now('Asia/Kuala_Lumpur'),
             'STATUS_DATA'  => 'ACTIVE',
-        ]);
+        ], 'ID');
+
+        BengkelPanelAccountHelper::ensureFor((int) $newId, session('nostaff'));
 
         return redirect()->route('bengkel-panel-list')
-            ->with('success', 'Bengkel panel berjaya ditambah.');
+            ->with('success', 'Bengkel panel berjaya ditambah. Akaun log masuk dijana di Senarai Pengguna Bengkel Luar.');
+    }
+
+    public function accountList()
+    {
+        // Make sure every active panel has an account (covers panels added outside store()).
+        DB::connection('oracle')->table('BENGKEL_PANEL')
+            ->where(function ($q) {
+                $q->whereNull('STATUS_DATA')->orWhere('STATUS_DATA', '!=', 'DELETED');
+            })
+            ->pluck('id')
+            ->each(fn ($id) => BengkelPanelAccountHelper::ensureFor((int) $id, session('nostaff')));
+
+        $accounts = DB::connection('oracle')
+            ->table('BENGKEL_PANEL_ACCOUNT as a')
+            ->join('BENGKEL_PANEL as p', 'p.ID', '=', 'a.BENGKEL_PANEL_ID')
+            ->where(function ($q) {
+                $q->whereNull('p.STATUS_DATA')->orWhere('p.STATUS_DATA', '!=', 'DELETED');
+            })
+            ->select('a.id', 'a.username', 'a.password_encrypted', 'a.must_change_password',
+                'a.last_login_at', 'a.status_data as account_status', 'p.kod_panel', 'p.nama_panel')
+            ->orderBy('p.nama_panel')
+            ->get()
+            ->map(function ($row) {
+                try {
+                    $row->password_plain = $row->must_change_password === 'Y' && $row->password_encrypted
+                        ? Crypt::decryptString($row->password_encrypted)
+                        : null;
+                } catch (\Throwable $e) {
+                    $row->password_plain = null;
+                }
+                return $row;
+            });
+
+        return view('pages.bengkel-panel.bengkel-panel-account-list', [
+            'title' => 'Senarai Pengguna Bengkel Luar',
+            'accounts' => $accounts,
+        ]);
+    }
+
+    public function accountReset($id)
+    {
+        $panelId = DB::connection('oracle')->table('BENGKEL_PANEL_ACCOUNT')->where('ID', $id)->value('bengkel_panel_id');
+
+        $password = $panelId ? BengkelPanelAccountHelper::resetPassword((int) $panelId, session('nostaff')) : null;
+
+        if (!$password) {
+            return redirect()->route('bengkel-panel-account-list')->with('error', 'Akaun tidak dijumpai.');
+        }
+
+        return redirect()->route('bengkel-panel-account-list')
+            ->with('success', 'Kata laluan berjaya dijana semula.');
     }
 
     public function destroy($id)

@@ -60,6 +60,7 @@ class MenuHelper
                 'name' => 'Pengguna',
                 'subItems' => [
                     ['name' => 'Senarai Pengguna', 'path' => '/user-list', 'pro' => false],
+                    ['name' => 'Senarai Pengguna Bengkel Luar', 'path' => '/bengkel-panel-account-list', 'pro' => false],
                 ],
             ],
         ];
@@ -156,6 +157,13 @@ class MenuHelper
             ],
             [
                 'icon' => 'settings',
+                'name' => 'Kategori Selenggara',
+                'subItems' => [
+                    ['name' => 'Senarai Kategori Selenggara', 'path' => '/kategori-selenggara-list', 'pro' => false],
+                ],
+            ],
+            [
+                'icon' => 'settings',
                 'name' => 'Bengkel Panel',
                 'subItems' => [
                     ['name' => 'Senarai Bengkel Panel', 'path' => '/bengkel-panel-list', 'pro' => false],
@@ -231,6 +239,20 @@ class MenuHelper
     {
         $groups = [];
 
+        // Bengkel panel luar (external workshop) only gets Penyelenggaraan Kenderaan > Senarai Penyelenggaraan.
+        if (session()->has('bengkel_account_id') && !session()->has('user_id')) {
+            return [[
+                'title' => 'Penyelenggaraan Kenderaan',
+                'items' => [[
+                    'icon' => 'penyelenggaraan',
+                    'name' => 'Penyelenggaraan Kenderaan',
+                    'subItems' => [
+                        ['name' => 'Senarai Penyelenggaraan', 'path' => '/bengkel/penyelenggaraan', 'pro' => false],
+                    ],
+                ]],
+            ]];
+        }
+
         /*
         |--------------------------------------------------------------------------
         | Tetapan Superadmin
@@ -304,15 +326,19 @@ class MenuHelper
                 'name' => 'Penyelenggaraan Kenderaan',
                 'subItems' => [
                     ['name' => 'Senarai Penyelenggaraan', 'path' => '/penyelenggaraan-list', 'pro' => false],
+                    ['name' => 'Tindakan Diperlukan', 'path' => '/penyelenggaraan-tindakan', 'pro' => false, 'badge_count' => self::getTindakanPendingCount()],
                     // ['name' => 'Permohonan Penyelenggaraan', 'path' => '/penyelenggaraan-add', 'pro' => false],
                 ],
             ],
             [
                 'icon' => 'penyelenggaraan',
                 'name' => 'Alat Ganti',
-                'subItems' => [
+                'subItems' => array_values(array_filter([
                     ['name' => 'Senarai Alat Ganti', 'path' => '/alat-ganti-list', 'pro' => false],
-                ],
+                    (self::isSuperAdmin() || self::hasModuleRole('PENYELENGGARAAN', null, 'PEGAWAI STOR'))
+                        ? ['name' => 'Permintaan Alat Ganti', 'path' => '/penyelenggaraan-alat-request', 'pro' => false]
+                        : null,
+                ])),
             ],
             [
                 'icon' => 'calendar',
@@ -323,7 +349,35 @@ class MenuHelper
                     ['name' => 'Kelulusan', 'path' => '/servis-harian-kelulusan', 'pro' => false, 'badge_count' => self::getKelulusanPendingCount()],
                 ],
             ],
+            [
+                'icon' => 'Statistik',
+                'name' => 'Statistik',
+                'subItems' => [
+                    ['name' => 'Mekanik', 'path' => '/statistik-mekanik', 'pro' => false],
+                    ['name' => 'Penyelenggaraan', 'path' => '/statistik-penyelenggaraan', 'pro' => false],
+                ],
+            ],
         ];
+    }
+
+    // Penyelenggaraan jobs still waiting for an action from the current user.
+    private static function getTindakanPendingCount()
+    {
+        $nostaff = session('nostaff');
+
+        if (!$nostaff) {
+            return 0;
+        }
+
+        try {
+            return \Illuminate\Support\Facades\Cache::remember('menu_tindakan_badge_' . $nostaff, 30, function () use ($nostaff) {
+                $user = DB::connection('oracle')->table('USERS')->where('nostaff', $nostaff)->first();
+
+                return $user ? \App\Helpers\PenyelenggaraanTindakan::count($user) : 0;
+            });
+        } catch (\Throwable $e) {
+            return 0;
+        }
     }
 
     // Servis harian forms still waiting for the current user's approval.
@@ -446,7 +500,12 @@ class MenuHelper
             return self::$rolesMemo[$nostaff];
         }
 
-        return self::$rolesMemo[$nostaff] = self::loadCurrentUserModuleRoles($nostaff);
+        // Persist across requests (short TTL) so every page click does not re-query USERS + ROLES on Oracle.
+        return self::$rolesMemo[$nostaff] = \Illuminate\Support\Facades\Cache::remember(
+            'menu_roles_' . $nostaff,
+            120,
+            fn () => self::loadCurrentUserModuleRoles($nostaff)
+        );
     }
 
     private static function loadCurrentUserModuleRoles($nostaff)

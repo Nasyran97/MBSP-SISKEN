@@ -1,7 +1,7 @@
 @extends('layouts.fullscreen-layout')
 
 @section('content')
-    <div class="relative z-1 bg-white p-6 sm:p-0 dark:bg-gray-900">
+    <div class="relative z-1 bg-gradient-to-br from-white via-brand-25 to-brand-50 p-6 sm:p-0">
         <div class="relative flex h-screen w-full flex-col justify-center sm:p-0 lg:flex-row dark:bg-gray-900">
             <!-- Form -->
             <div class="flex w-full flex-1 flex-col lg:w-1/2">
@@ -15,11 +15,15 @@
                     </a>
                 </div> --}}
                 <div class="mx-auto flex w-full max-w-md flex-1 flex-col justify-center">
-                    <div>
+                    <div class="rounded-3xl border border-white/80 bg-white/80 p-6 shadow-xl shadow-brand-500/10 backdrop-blur sm:p-8">
                         <div class="mb-5 sm:mb-8">
-                            <h1 class="text-title-sm sm:text-title-md mb-2 font-semibold text-gray-800 dark:text-white/90">
-                                Log Masuk
+                            <span class="mb-3 inline-flex items-center gap-1.5 rounded-full bg-brand-50 px-3 py-1 text-xs font-semibold text-brand-600 ring-1 ring-brand-100">
+                                <span class="h-1.5 w-1.5 rounded-full bg-brand-500"></span> Kakitangan MBSP
+                            </span>
+                            <h1 class="text-title-sm sm:text-title-md mb-2 font-bold text-gray-800 dark:text-white/90">
+                                Selamat Datang 👋
                             </h1>
+                            <p class="text-sm text-gray-500">Log masuk menggunakan no pekerja dan kata laluan anda.</p>
                         </div>
                         <div>
                             <form method="POST" action="{{ route('login.submit') }}">
@@ -43,18 +47,20 @@
                                         <label class="mb-1.5 block text-sm font-medium text-gray-700 dark:text-gray-400">
                                             No Pekerja<span class="text-error-500">*</span>
                                         </label>
-                                        <input type="string" id="nostaff" name="nostaff" placeholder="Masukkan no pekerja"
-                                            class="dark:bg-dark-900 shadow-theme-xs focus:border-brand-300 focus:ring-brand-500/10 dark:focus:border-brand-800 h-11 w-full rounded-lg border border-gray-300 bg-transparent px-4 py-2.5 text-sm text-gray-800 placeholder:text-gray-400 focus:ring-3 focus:outline-hidden dark:border-gray-700 dark:bg-gray-900 dark:text-white/90 dark:placeholder:text-white/30" />
+                                        <div class="relative"><span class="pointer-events-none absolute top-1/2 left-4 -translate-y-1/2 text-gray-400"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></svg></span>
+<input type="string" id="nostaff" name="nostaff" placeholder="Masukkan no pekerja"
+                                            class="dark:bg-dark-900 shadow-theme-xs focus:border-brand-300 focus:ring-brand-500/10 dark:focus:border-brand-800 h-12 w-full rounded-xl border border-gray-300 bg-transparent pr-4 pl-11 py-2.5 text-sm text-gray-800 placeholder:text-gray-400 focus:ring-3 focus:outline-hidden dark:border-gray-700 dark:bg-gray-900 dark:text-white/90 dark:placeholder:text-white/30" />
+</div>
                                     </div>
                                     <!-- Password -->
                                     <div>
                                         <label class="mb-1.5 block text-sm font-medium text-gray-700 dark:text-gray-400">
                                             Kata Laluan<span class="text-error-500">*</span>
                                         </label>
-                                        <div x-data="{ showPassword: false }" class="relative">
+                                        <div x-data="{ showPassword: false }" class="relative"><span class="pointer-events-none absolute top-1/2 left-4 -translate-y-1/2 text-gray-400"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg></span>
                                             <input :type="showPassword ? 'text' : 'password'"
                                                 name="password" placeholder="Masukkan kata laluan"
-                                                class="dark:bg-dark-900 shadow-theme-xs focus:border-brand-300 focus:ring-brand-500/10 dark:focus:border-brand-800 h-11 w-full rounded-lg border border-gray-300 bg-transparent py-2.5 pr-11 pl-4 text-sm text-gray-800 placeholder:text-gray-400 focus:ring-3 focus:outline-hidden dark:border-gray-700 dark:bg-gray-900 dark:text-white/90 dark:placeholder:text-white/30" />
+                                                class="dark:bg-dark-900 shadow-theme-xs focus:border-brand-300 focus:ring-brand-500/10 dark:focus:border-brand-800 h-12 w-full rounded-xl border border-gray-300 bg-transparent py-2.5 pr-11 pl-11 text-sm text-gray-800 placeholder:text-gray-400 focus:ring-3 focus:outline-hidden dark:border-gray-700 dark:bg-gray-900 dark:text-white/90 dark:placeholder:text-white/30" />
                                             <span @click="showPassword = !showPassword"
                                                 class="absolute top-1/2 right-4 z-30 -translate-y-1/2 cursor-pointer text-gray-500 dark:text-gray-400">
                                                 <svg x-show="!showPassword" class="fill-current" width="20" height="20" viewBox="0 0 20 20" fill="none" xmlns="http://www.w3.org/2000/svg">
@@ -92,41 +98,39 @@
                                     <!-- Button -->
                                     <div>
                                         <button type="submit"
-                                            class="bg-brand-500 shadow-theme-xs hover:bg-brand-600 flex w-full items-center justify-center rounded-lg px-4 py-3 text-sm font-medium text-white transition">
-                                            Sign In
+                                            class="from-brand-500 to-brand-700 shadow-lg shadow-brand-500/30 hover:shadow-brand-500/50 flex w-full items-center justify-center gap-2 rounded-xl bg-gradient-to-r px-4 py-3 text-sm font-semibold text-white transition hover:-translate-y-0.5 active:translate-y-0">
+                                            Log Masuk
                                         </button>
                                     </div>
                                 </div>
                             </form>
-                            <div class="mt-5">
+
+                            {{-- Separate entry point for external workshops (bengkel panel luar) --}}
+                            <div class="mt-6 flex items-center gap-3 text-xs text-gray-400">
+                                <span class="h-px flex-1 bg-gray-200 dark:bg-gray-800"></span>
+                                <span>ATAU</span>
+                                <span class="h-px flex-1 bg-gray-200 dark:bg-gray-800"></span>
+                            </div>
+                            <a href="{{ route('bengkel-login') }}"
+                                class="mt-4 flex w-full items-center justify-center gap-2 rounded-xl border border-gray-300 bg-white px-4 py-3 text-sm font-medium text-gray-700 shadow-sm transition hover:border-brand-300 hover:bg-brand-25 hover:text-brand-600 dark:border-gray-700 dark:text-gray-300 dark:hover:bg-white/5">
+                                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M14.7 6.3a4 4 0 0 0-5.4 5.4L3 18l3 3 6.3-6.3a4 4 0 0 0 5.4-5.4l-2.4 2.4-2.1-.6-.6-2.1 2.1-2.7z"/></svg>
+                                Log masuk Bengkel Panel Luar
+                            </a>
+                            <p class="mt-2 text-center text-xs text-gray-500 dark:text-gray-400">
+                                Untuk bengkel panel luar yang mempunyai nama pengguna daripada MBSP.
+                            </p>
+                            {{-- <div class="mt-5">
                                 <p class="text-center text-sm font-normal text-gray-700 sm:text-start dark:text-gray-400">
                                     Don't have an account?
                                     <a href="/signup" class="text-brand-500 hover:text-brand-600 dark:text-brand-400">Sign Up</a>
                                 </p>
-                            </div>
+                            </div> --}}
                         </div>
                     </div>
                 </div>
             </div>
 
-            <div class="bg-brand-950 relative hidden h-full w-full items-center lg:grid lg:w-1/2 dark:bg-white/5">
-                <div class="z-1 flex items-center justify-center">
-                    <x-common.common-grid-shape/>
-            
-                    <div class="flex max-w-3xl flex-col items-start">
-                        <div class="mb-2 flex items-center gap-4">
-                            <img src="{{ asset('images/logo/logo-mbsp.png') }}" alt="MBSP Logo" class="h-20 w-auto shrink-0" />
-                            <h1 class="text-8xl font-extrabold leading-none tracking-wide text-white">
-                                SISKEN
-                            </h1>
-                        </div>
-            
-                        <p class="ml-24 whitespace-nowrap text-left text-lg text-gray-300 dark:text-white/80">
-                            SISTEM PENGURUSAN KENDERAAN
-                        </p>
-                    </div>
-                </div>
-            </div>
+                        <x-auth.hero-panel subtitle="SISTEM PENGURUSAN KENDERAAN" :features="['Pengurusan penyelenggaraan kenderaan','Rekod insurans, cukai jalan & lesen','Jejak tuntutan & pembaikan kemalangan']" />
         </div>
     </div>
 @endsection

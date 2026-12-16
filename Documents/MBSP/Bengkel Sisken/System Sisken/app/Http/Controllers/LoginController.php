@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Helpers\UserLog;
+use App\Helpers\UserProfileHistory;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
@@ -112,7 +113,18 @@ class LoginController extends Controller
                 'updated_at'       => now(),
             ]);
 
+        // Keep a dated history so old records keep the jawatan/jabatan of that time.
+        UserProfileHistory::record($user->id, $user->nostaff, [
+            'jawatan'     => $staffData['JAWATANSTAFF'] ?? null,
+            'kod_jawatan' => $staffData['KOD_JAWATAN'] ?? null,
+            'jabatan'     => $staffData['DESCJABATANSTAFF'] ?? null,
+            'kod_jabatan' => $staffData['KODJABATANSTAFF'] ?? null,
+        ]);
+
         $request->session()->regenerate();
+
+        // A staff login replaces any bengkel panel luar login in the same browser.
+        $request->session()->forget(['bengkel_account_id', 'bengkel_panel_id', 'bengkel_username', 'bengkel_nama']);
 
         session([
             'user_id'       => $user->id,

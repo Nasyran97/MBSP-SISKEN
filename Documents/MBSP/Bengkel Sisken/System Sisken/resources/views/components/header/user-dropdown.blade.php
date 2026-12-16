@@ -18,7 +18,11 @@
         </span> --}}
 
        <span class="block mr-1 font-medium text-theme-sm">
-            {{ session('nostaff') }} - {{ session('nama') }}
+            @if(session('bengkel_account_id') && !session('user_id'))
+                {{ session('bengkel_username') }} - {{ session('bengkel_nama') }}
+            @else
+                {{ session('nostaff') }} - {{ session('nama') }}
+            @endif
         </span>
 
         <!-- Chevron Icon -->
@@ -48,10 +52,10 @@
         <!-- User Info -->
         <div>
             <span class="block font-medium text-gray-700 text-theme-sm dark:text-gray-400">
-                {{ session('nama') }}
+                {{ session('bengkel_account_id') && !session('user_id') ? session('bengkel_nama') : session('nama') }}
             </span>
             <span class="mt-0.5 block text-theme-xs text-gray-500 dark:text-gray-400">
-                {{ session('email') }}
+                {{ session('bengkel_account_id') && !session('user_id') ? 'Bengkel Panel Luar' : session('email') }}
             </span>
         </div>
 
@@ -116,6 +120,18 @@
         <!-- Sign Out -->
         {{-- <form method="POST" action="#">
             @csrf --}}
+            @if(session('bengkel_account_id') && !session('user_id'))
+                <form method="POST" action="{{ route('bengkel-logout') }}">
+                    @csrf
+                    <button type="submit"
+                        class="flex items-center w-full gap-3 px-3 py-2 mt-3 font-medium text-gray-700 rounded-lg group text-theme-sm hover:bg-gray-100 hover:text-gray-700">
+                        <svg class="w-5 h-5 text-gray-500" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 16l4-4m0 0l-4-4m4 4H7m6 4v1a3 3 0 01-3 3H6a3 3 0 01-3-3V7a3 3 0 013-3h4a3 3 0 013 3v1"></path>
+                        </svg>
+                        Log Keluar
+                    </button>
+                </form>
+            @else
             <a
                 href="/"
                 class="flex items-center w-full gap-3 px-3 py-2 mt-3 font-medium text-gray-700 rounded-lg group text-theme-sm hover:bg-gray-100 hover:text-gray-700 dark:text-gray-400 dark:hover:bg-white/5 dark:hover:text-gray-300"
@@ -128,6 +144,7 @@
                 </span>
                 Sign out
             </a>
+            @endif
         {{-- </form> --}}
     </div>
     <!-- Dropdown End -->

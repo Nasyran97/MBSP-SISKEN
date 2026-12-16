@@ -10,16 +10,19 @@ use App\Http\Controllers\KenderaanController;
 use App\Http\Controllers\RoadTaxController;
 use App\Http\Controllers\InsuransController;
 use App\Http\Controllers\BengkelPanelController;
+use App\Http\Controllers\BengkelPortalController;
 use App\Http\Controllers\PengawasController;
 use App\Http\Controllers\PemanduController;
 use App\Http\Controllers\MekanikGroupController;
 use App\Http\Controllers\TuntutanController;
+use App\Http\Controllers\KategoriSelenggaraController;
 use App\Http\Controllers\MahkamahController;
 use App\Http\Controllers\LupusController;
 use App\Http\Controllers\InsuransStatistikController;
 use App\Http\Controllers\PenyelenggaraanController;
 use App\Http\Controllers\AlatGantiController;
 use App\Http\Controllers\KalendarServiceController;
+use App\Http\Controllers\MekanikStatistikController;
 use App\Http\Controllers\ServisHarianController;
 use App\Http\Controllers\ImpersonateController;
 use App\Http\Controllers\PublicHolidayController;
@@ -46,6 +49,17 @@ Route::get('/', function () {
 Route::get('/signup', function () {
     return view('pages.auth.signup', ['title' => 'Sign Up']);
 })->name('signup');
+
+// Bengkel panel luar (external workshop) - separate login & session from staff
+Route::get('/bengkel/login', [BengkelPortalController::class, 'showLogin'])->name('bengkel-login');
+Route::post('/bengkel/login', [BengkelPortalController::class, 'login'])->middleware('throttle:10,1')->name('bengkel-login.submit');
+Route::post('/bengkel/logout', [BengkelPortalController::class, 'logout'])->name('bengkel-logout');
+Route::middleware(['check.bengkel', 'nocache'])->group(function () {
+    Route::get('/bengkel/portal', [BengkelPortalController::class, 'portal'])->name('bengkel-portal');
+    Route::get('/bengkel/penyelenggaraan', [BengkelPortalController::class, 'penyelenggaraanList'])->name('bengkel-penyelenggaraan');
+    Route::post('/bengkel/penyelenggaraan/{id}/terima', [BengkelPortalController::class, 'terima'])->name('bengkel-penyelenggaraan.terima');
+    Route::post('/bengkel/penyelenggaraan/{id}/sebut-harga', [BengkelPortalController::class, 'sebutHarga'])->name('bengkel-penyelenggaraan.sebut-harga');
+});
 
 Route::middleware(['check.login', 'nocache'])->group(function () {
 
@@ -168,6 +182,7 @@ Route::middleware(['check.login', 'nocache'])->group(function () {
     Route::get('/rekod-car-export', [KenderaanController::class, 'exportCarList'])->name('rekod-car-export');
     Route::get('/rekod-car-add', [KenderaanController::class, 'create'])->name('rekod-car-add');
     Route::post('/rekod-car-store', [KenderaanController::class, 'store'])->name('rekod-car-store');
+    Route::get('/rekod-car-list/{id}/modals', [KenderaanController::class, 'carModals'])->whereNumber('id')->name('rekod-car-modals');
     Route::get('/rekod-car-edit/{id}', [KenderaanController::class, 'edit'])->name('rekod-car-edit');
     Route::put('/rekod-car-update/{id}', [KenderaanController::class, 'update'])->name('rekod-car-update');
     Route::post('/rekod-car/{id}/upload-file', [KenderaanController::class, 'uploadVehicleFile'])->name('rekod-car-upload-file');
@@ -220,7 +235,9 @@ Route::middleware(['check.login', 'nocache'])->group(function () {
     Route::get('/bengkel-panel-add', [BengkelPanelController::class, 'add'])->name('bengkel-panel-add');
     Route::get('/bengkel-panel-next-kod', [BengkelPanelController::class, 'nextKod'])->name('bengkel-panel-next-kod');
     Route::post('/bengkel-panel-store', [BengkelPanelController::class, 'store'])->name('bengkel-panel-store');
-    Route::delete('/bengkel-panel/{id}', [BengkelPanelController::class, 'destroy'])->name('bengkel-panel-delete');
+    Route::get('/bengkel-panel-account-list', [BengkelPanelController::class, 'accountList'])->name('bengkel-panel-account-list');
+    Route::post('/bengkel-panel-account-reset/{id}', [BengkelPanelController::class, 'accountReset'])->name('bengkel-panel-account-reset');
+    Route::delete('/bengkel-panel/{id}',[BengkelPanelController::class, 'destroy'])->name('bengkel-panel-delete');
     Route::get('/insurans-panel-list',[InsuransController::class, 'panelList'])->name('insurans-panel-list');
     Route::patch('/insurans-panel/{id}/activate', [InsuransController::class, 'activatePanel'])->name('insurans-panel-activate');
     Route::patch('/insurans-panel/{id}/deactivate', [InsuransController::class, 'deactivatePanel'])->name('insurans-panel-deactivate');
@@ -235,6 +252,14 @@ Route::middleware(['check.login', 'nocache'])->group(function () {
     Route::delete('/tuntutan-awam/{id}/delete', [TuntutanController::class, 'tuntutanAwamDelete'])->name('tuntutan-awam-delete');
     Route::patch('/tuntutan-awam/{id}/activate', [TuntutanController::class, 'tuntutanAwamActivate'])->name('tuntutan-awam-activate');
 
+
+    // SIDEMENU TETAPAN KATEGORI SELENGGARA
+    Route::get('/kategori-selenggara-list', [KategoriSelenggaraController::class, 'list'])->name('kategori-selenggara-list');
+    Route::get('/kategori-selenggara-add', [KategoriSelenggaraController::class, 'add'])->name('kategori-selenggara-add');
+    Route::post('/kategori-selenggara-store', [KategoriSelenggaraController::class, 'store'])->name('kategori-selenggara-store');
+    Route::patch('/kategori-selenggara/{id}/update', [KategoriSelenggaraController::class, 'update'])->name('kategori-selenggara-update');
+    Route::delete('/kategori-selenggara/{id}/delete', [KategoriSelenggaraController::class, 'delete'])->name('kategori-selenggara-delete');
+    Route::patch('/kategori-selenggara/{id}/activate', [KategoriSelenggaraController::class, 'activate'])->name('kategori-selenggara-activate');
 
     // SIDEMENU TETAPAN TUNTUTAN MAHKAMAH
     Route::get('/mahkamah-tuntutan-list', [MahkamahController::class, 'tuntutanMahkamahList'])->name('mahkamah-tuntutan-list');
@@ -315,6 +340,10 @@ Route::middleware(['check.login', 'nocache'])->group(function () {
     Route::get('/statistik-data-display', [InsuransStatistikController::class, 'statistikDataDisplay'])->name('statistik-data-display');
 
 
+    //STATISTIK MEKANIK
+    Route::get('/statistik-mekanik', [MekanikStatistikController::class, 'index'])->name('statistik-mekanik');
+    Route::get('/statistik-penyelenggaraan', [\App\Http\Controllers\PenyelenggaraanStatistikController::class, 'index'])->name('statistik-penyelenggaraan');
+
     //ALAT GANTI
     Route::get('/alat-ganti-list', [AlatGantiController::class, 'list'])->name('alat-ganti-list');
     Route::post('/alat-ganti-store', [AlatGantiController::class, 'store'])->name('alat-ganti-store');
@@ -336,7 +365,8 @@ Route::middleware(['check.login', 'nocache'])->group(function () {
 
     //PENYELENGGARAAN KENDERAAN
     Route::get('/penyelenggaraan-list', [PenyelenggaraanController::class, 'list'])->name('penyelenggaraan-list');
-    Route::get('/penyelenggaraan-add', [PenyelenggaraanController::class, 'create'])->name('penyelenggaraan-add');
+    Route::get('/penyelenggaraan-tindakan', [PenyelenggaraanController::class, 'tindakan'])->name('penyelenggaraan-tindakan');
+    Route::get('/penyelenggaraan-add',[PenyelenggaraanController::class, 'create'])->name('penyelenggaraan-add');
     Route::post('/penyelenggaraan-store', [PenyelenggaraanController::class, 'store'])->name('penyelenggaraan-store');
     Route::get('/penyelenggaraan/{id}/edit', [PenyelenggaraanController::class, 'edit'])->name('penyelenggaraan-edit');
     Route::put('/penyelenggaraan/{id}/update', [PenyelenggaraanController::class, 'update'])->name('penyelenggaraan-update');
@@ -345,17 +375,34 @@ Route::middleware(['check.login', 'nocache'])->group(function () {
     Route::post('/penyelenggaraan/{id}/confirm', [PenyelenggaraanController::class, 'confirmPengesahan'])->name('penyelenggaraan-confirm');
     Route::post('/penyelenggaraan/{id}/jc-assess', [PenyelenggaraanController::class, 'jcAssess'])->name('penyelenggaraan-jc-assess');
     Route::post('/penyelenggaraan/{id}/pj-decision', [PenyelenggaraanController::class, 'pjDecision'])->name('penyelenggaraan-pj-decision');
+    Route::get('/penyelenggaraan/{id}/sebut-harga', [PenyelenggaraanController::class, 'sebutHargaShow'])->name('penyelenggaraan-sebut-harga-show');
+    Route::post('/penyelenggaraan/{id}/sebut-harga-decision', [PenyelenggaraanController::class, 'sebutHargaDecision'])->name('penyelenggaraan-sebut-harga-decision');
     Route::post('/penyelenggaraan/{id}/jurutera-decision', [PenyelenggaraanController::class, 'masterDecision'])->name('penyelenggaraan-jurutera-decision');
     Route::get('/penyelenggaraan-alat-ganti-search', [PenyelenggaraanController::class, 'alatGantiSearch'])->name('penyelenggaraan-alat-ganti-search');
     Route::post('/penyelenggaraan/{id}/mark-done', [PenyelenggaraanController::class, 'markDone'])->name('penyelenggaraan-mark-done');
 
+    //ALAT GANTI REQUEST (Ketua Mekanik <-> Pegawai Stor)
+    Route::post('/penyelenggaraan/{id}/alat-request', [PenyelenggaraanController::class, 'alatRequestStore'])->name('penyelenggaraan-alat-request-store');
+    Route::post('/penyelenggaraan-alat-request/{id}/satisfy', [PenyelenggaraanController::class, 'alatRequestSatisfy'])->name('penyelenggaraan-alat-request-satisfy');
+    Route::get('/penyelenggaraan-alat-request', [PenyelenggaraanController::class, 'alatRequestList'])->name('penyelenggaraan-alat-request-list');
+    Route::post('/penyelenggaraan-alat-request/{id}/ready', [PenyelenggaraanController::class, 'alatRequestReady'])->name('penyelenggaraan-alat-request-ready');
+
+    //NOTIFIKASI
+    Route::get('/notifikasi/{id}/buka', [PenyelenggaraanController::class, 'notifikasiOpen'])->name('notifikasi-open');
+    Route::post('/notifikasi/baca-semua', [PenyelenggaraanController::class, 'notifikasiReadAll'])->name('notifikasi-read-all');
+
     //SIDEMENU UMUM - KALENDAR CUTI
     Route::get('/kalendar-cuti', [PublicHolidayController::class, 'index'])->name('kalendar-cuti');
 
-    //MOD UJIAN (SUPERADMIN) - TUKAR AKAUN UNTUK TESTING
-    Route::post('/impersonate/start', [ImpersonateController::class, 'start'])->name('impersonate-start');
-    Route::post('/impersonate/stop', [ImpersonateController::class, 'stop'])->name('impersonate-stop');
+});
 
+//MOD UJIAN (SUPERADMIN) - TUKAR AKAUN UNTUK TESTING
+// Outside check.login on purpose: while testing as a bengkel luar there is no staff user_id in the session.
+// ImpersonateController re-checks that the real (original) user is SUPERADMIN on every call.
+Route::middleware('nocache')->group(function () {
+    Route::post('/impersonate/start', [ImpersonateController::class, 'start'])->name('impersonate-start');
+    Route::post('/impersonate/start-bengkel', [ImpersonateController::class, 'startBengkel'])->name('impersonate-start-bengkel');
+    Route::post('/impersonate/stop', [ImpersonateController::class, 'stop'])->name('impersonate-stop');
 });
 
 

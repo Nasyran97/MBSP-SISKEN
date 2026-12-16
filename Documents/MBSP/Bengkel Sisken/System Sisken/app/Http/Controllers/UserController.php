@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Helpers\UserProfileHistory;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
@@ -183,13 +184,18 @@ class UserController extends Controller
                 ->withInput();
         }
 
-        DB::connection('oracle')->table('users')->insert([
+        $newUserId = DB::connection('oracle')->table('users')->insertGetId([
             'nostaff' => $request->nostaff,
             'nama' => $nama,
             'kod_jabatan' => $request->department,
             'jabatan' => $request->jabatan,
             'module_role' => json_encode($moduleRoles),
             'status_data' => 'ACTIVE',
+        ], 'id');
+
+        UserProfileHistory::record($newUserId, $request->nostaff, [
+            'kod_jabatan' => $request->department,
+            'jabatan' => $request->jabatan,
         ]);
 
         return redirect()->route('user-list')->with('success', 'Pengguna berjaya ditambah.');

@@ -46,7 +46,7 @@ class KenderaanController extends Controller
         }
     }
 
-    private function getCarList(array $statuses = ['ACTIVE', 'INACTIVE'])
+    private function getCarList(array $statuses = ['ACTIVE', 'INACTIVE'], $vehicleId = null)
     {
         return DB::connection('oracle')
             ->table('VEHICLE as v')
@@ -94,6 +94,7 @@ class KenderaanController extends Controller
                 DB::raw('u.NOSTAFF as "PENGAWAS_NOSTAFF"')
             )
             ->whereIn(DB::raw('UPPER(v.STATUS_DATA)'), $statuses)
+            ->when($vehicleId !== null, fn ($q) => $q->where('v.ID', $vehicleId))
             ->orderBy('v.ID', 'DESC')
             ->get();
     }
@@ -107,6 +108,21 @@ class KenderaanController extends Controller
         return view('pages.kenderaan.rekod-car-list', [
             'title' => 'Senarai Kenderaan',
             'cars' => $cars,
+        ]);
+    }
+
+    // HTML of one vehicle's info / geran / CN modals, fetched when a modal is first opened.
+    public function carModals($id)
+    {
+        $this->checkCarListAccess();
+
+        $car = $this->getCarList(['ACTIVE', 'INACTIVE'], $id)->first();
+
+        abort_unless($car, 404);
+
+        return view('pages.kenderaan.rekod-car-modals', [
+            'car' => $car,
+            'vehicleId' => $car->ID ?? $car->id ?? $id,
         ]);
     }
 

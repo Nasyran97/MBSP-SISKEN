@@ -51,50 +51,14 @@
             ->orderBy('nama')
             ->get());
 
-        // Mechanics are listed under their own group (leader first), not under the generic role.
-        $__mekanikLabel = [];
-        $__mekanikLeader = [];
-
-        $__groupMembers = \Illuminate\Support\Facades\Cache::remember('impersonate_group_members', 300, fn () => \Illuminate\Support\Facades\DB::connection('oracle')
-            ->table('MEKANIK_GROUP_MEMBER as m')
-            ->join('MEKANIK_GROUP as g', 'g.ID', '=', 'm.GROUP_ID')
-            ->select('m.user_id', 'm.is_leader', 'g.group_name')
-            ->whereRaw("UPPER(m.status_data) = 'ACTIVE'")
-            ->whereRaw("UPPER(g.status_data) = 'ACTIVE'")
-            ->get());
-
-        foreach ($__groupMembers as $__gm) {
-            $__gm = array_change_key_case((array) $__gm, CASE_LOWER);
-            $__mekanikLabel[$__gm['user_id']] = 'MEKANIK - ' . $__gm['group_name'];
-            $__mekanikLeader[$__gm['user_id']] = strtoupper(trim($__gm['is_leader'] ?? '')) === 'Y';
-        }
-
-        $__poolMembers = \Illuminate\Support\Facades\Cache::remember('impersonate_pool_members', 300, fn () => \Illuminate\Support\Facades\DB::connection('oracle')
-            ->table('MEKANIK_INDIVIDUAL_POOL')
-            ->select('user_id')
-            ->whereRaw("UPPER(status_data) = 'ACTIVE'")
-            ->get());
-
-        foreach ($__poolMembers as $__pm) {
-            $__pm = array_change_key_case((array) $__pm, CASE_LOWER);
-            $__mekanikLabel[$__pm['user_id']] ??= 'MEKANIK - Individu (Maintenance)';
-        }
+        // Structure: $__groups[MODULE][Role][] = user. A user appears under every module role they have.
+        $__noRole = 'TIADA PERANAN';
 
         foreach ($__users as $__u) {
             $__u = array_change_key_case((array) $__u, CASE_LOWER);
-
-            if (isset($__mekanikLabel[$__u['id']])) {
-                $__groups[$__mekanikLabel[$__u['id']]][] = [
-                    'nostaff' => $__u['nostaff'],
-                    'nama' => $__u['nama'] . (!empty($__mekanikLeader[$__u['id']]) ? ' (Ketua)' : ''),
-                    'leader' => !empty($__mekanikLeader[$__u['id']]),
-                ];
-
-                continue;
-            }
+            $__seen = [];
 
             $__roles = json_decode($__u['module_role'] ?? '[]', true);
-            $__labels = [];
 
             foreach (is_array($__roles) ? $__roles : [] as $__r) {
                 $__m = strtoupper(trim($__r['module'] ?? ''));
@@ -104,26 +68,54 @@
                     continue;
                 }
 
-                $__labels[$__m . ' - ' . ($__roleNames[$__rid] ?? ('Role ' . $__rid))] = true;
+                $__sub = $__roleNames[$__rid] ?? ('Role ' . $__rid);
+
+                if (!isset($__seen[$__m . '|' . $__sub])) {
+                    $__groups[$__m][$__sub][] = ['nostaff' => $__u['nostaff'], 'nama' => $__u['nama']];
+                    $__seen[$__m . '|' . $__sub] = true;
+                }
             }
 
-            foreach (array_keys($__labels) ?: ['Tiada Peranan'] as $__label) {
-                $__groups[$__label][] = ['nostaff' => $__u['nostaff'], 'nama' => $__u['nama']];
+            if (!$__seen) {
+                $__groups[$__noRole]['Tiada Peranan'][] = ['nostaff' => $__u['nostaff'], 'nama' => $__u['nama']];
             }
         }
 
-        // Leader first within each mechanic group.
-        foreach ($__groups as $__label => $__list) {
-            usort($__list, fn ($a, $b) => (int) ($b['leader'] ?? 0) <=> (int) ($a['leader'] ?? 0));
-            $__groups[$__label] = $__list;
+        // Leader first within each mechanic group; roles sorted A-Z.
+        foreach ($__groups as $__mod => $__subs) {
+            foreach ($__subs as $__sub => $__list) {
+                usort($__list, fn ($a, $b) => (int) ($b['leader'] ?? 0) <=> (int) ($a['leader'] ?? 0));
+                $__groups[$__mod][$__sub] = $__list;
+            }
+
+            ksort($__groups[$__mod]);
         }
 
         ksort($__groups);
 
-        if (isset($__groups['Tiada Peranan'])) {
-            $__none = $__groups['Tiada Peranan'];
-            unset($__groups['Tiada Peranan']);
-            $__groups['Tiada Peranan'] = $__none;
+        // Bengkel panel luar accounts: switching opens the bengkel portal as that workshop.
+        $__bengkelAccounts = \Illuminate\Support\Facades\DB::connection('oracle')
+            ->table('BENGKEL_PANEL_ACCOUNT as a')
+            ->join('BENGKEL_PANEL as p', 'p.ID', '=', 'a.BENGKEL_PANEL_ID')
+            ->whereRaw("UPPER(a.STATUS_DATA) = 'ACTIVE'")
+            ->whereRaw("UPPER(NVL(p.STATUS_DATA, 'ACTIVE')) NOT IN ('DELETED', 'INACTIVE')")
+            ->orderBy('p.NAMA_PANEL')
+            ->select('a.id', 'a.username', 'p.nama_panel')
+            ->get();
+
+        foreach ($__bengkelAccounts as $__b) {
+            $__b = array_change_key_case((array) $__b, CASE_LOWER);
+            $__groups['BENGKEL LUAR']['Akaun Bengkel Panel'][] = [
+                'nostaff' => $__b['username'],
+                'nama' => $__b['nama_panel'],
+                'bengkel_id' => (int) $__b['id'],
+            ];
+        }
+
+        if (isset($__groups[$__noRole])) {
+            $__none = $__groups[$__noRole];
+            unset($__groups[$__noRole]);
+            $__groups[$__noRole] = $__none;
         }
 
         $__impersonateGroups = $__groups;
@@ -143,45 +135,92 @@
                 <span class="impersonate-toggle-dot"></span>
             @endif
         </button>
+    </div>
 
-        <div id="impersonate-panel" class="hidden">
-            <div class="impersonate-panel-header">
-                <strong>Mod Ujian (Superadmin)</strong>
-                <button type="button" id="impersonate-close-btn">&times;</button>
+    <div id="impersonate-modal" class="hidden" role="dialog" aria-modal="true" aria-labelledby="impersonate-modal-title">
+        <div class="impersonate-modal-card">
+            <div class="impersonate-modal-header">
+                <div>
+                    <strong id="impersonate-modal-title">Tukar Akaun (Mod Ujian)</strong>
+                    @if($__isImpersonating)
+                        <div class="impersonate-current">
+                            @if(session('impersonate_bengkel'))
+                                Sedang menyemak sebagai bengkel: <strong>{{ session('bengkel_username') }} - {{ session('bengkel_nama') }}</strong>
+                            @else
+                                Sedang menyemak sebagai: <strong>{{ session('nostaff') }} - {{ session('nama') }}</strong>
+                            @endif
+                        </div>
+                    @else
+                        <div class="impersonate-current">Pilih pengguna untuk diuji mengikut modul dan peranan.</div>
+                    @endif
+                </div>
+                <button type="button" id="impersonate-close-btn" aria-label="Tutup">&times;</button>
             </div>
 
-            @if($__isImpersonating)
-                <p class="impersonate-current">
-                    Sedang menyemak sistem sebagai:<br>
-                    <strong>{{ session('nostaff') }} - {{ session('nama') }}</strong>
-                </p>
+            <div class="impersonate-modal-tools">
+                <input type="text" id="impersonate-search" placeholder="Cari nama atau no. staf..." autocomplete="off">
+                @if($__isImpersonating)
+                    <form method="POST" action="{{ route('impersonate-stop') }}">
+                        @csrf
+                        <button type="submit" class="impersonate-btn impersonate-btn-danger">
+                            Kembali ke Akaun Asal ({{ $__impersonateOriginal['nostaff'] }})
+                        </button>
+                    </form>
+                @endif
+            </div>
 
-            @endif
-
-            <form method="POST" action="{{ route('impersonate-start') }}">
+            <form method="POST" action="{{ route('impersonate-start') }}" id="impersonate-form">
                 @csrf
-                <label for="impersonate-nostaff">{{ $__isImpersonating ? 'Tukar ke pengguna lain' : 'Pilih pengguna untuk diuji' }}</label>
-                <select id="impersonate-nostaff" name="nostaff" required>
-                    <option value="">-- Pilih Pengguna --</option>
-                    @foreach($__impersonateGroups as $__label => $__groupUsers)
-                        <optgroup label="{{ $__label }}">
-                            @foreach($__groupUsers as $__u)
-                                <option value="{{ $__u['nostaff'] }}" @selected($__u['nostaff'] === session('nostaff'))>{{ $__u['nama'] }} ({{ $__u['nostaff'] }})</option>
-                            @endforeach
-                        </optgroup>
-                    @endforeach
-                </select>
-                <button type="submit" class="impersonate-btn impersonate-btn-primary">Tukar Akaun</button>
+                <input type="hidden" name="nostaff" id="impersonate-nostaff">
             </form>
 
-            @if($__isImpersonating)
-                <form method="POST" action="{{ route('impersonate-stop') }}" style="margin-top: 8px;">
-                    @csrf
-                    <button type="submit" class="impersonate-btn impersonate-btn-danger">
-                        Kembali ke Akaun Asal ({{ $__impersonateOriginal['nostaff'] }})
+            <form method="POST" action="{{ route('impersonate-start-bengkel') }}" id="impersonate-bengkel-form">
+                @csrf
+                <input type="hidden" name="account_id" id="impersonate-bengkel-id">
+            </form>
+
+            <div class="impersonate-modules" id="impersonate-modules">
+                @foreach($__impersonateGroups as $__mod => $__subs)
+                    @php $__modCount = collect($__subs)->flatten(1)->pluck('nostaff')->unique()->count(); @endphp
+                    <button type="button" class="impersonate-module-tab {{ $loop->first ? 'is-active' : '' }}" data-module="{{ $__mod }}">
+                        {{ $__mod }} <span>{{ $__modCount }}</span>
                     </button>
-                </form>
-            @endif
+                @endforeach
+            </div>
+
+            <div class="impersonate-modal-body">
+                @forelse($__impersonateGroups as $__mod => $__subs)
+                    @foreach($__subs as $__sub => $__groupUsers)
+                        <section class="impersonate-group" data-module="{{ $__mod }}" @if(!$loop->parent->first) hidden @endif>
+                            <h4>
+                                <em class="impersonate-group-module">{{ $__mod }}</em>
+                                {{ $__sub }} <span>{{ count($__groupUsers) }}</span>
+                            </h4>
+                            <div class="impersonate-users">
+                                @foreach($__groupUsers as $__u)
+                                    @php
+                                        $__isCurrent = isset($__u['bengkel_id'])
+                                            ? (session('impersonate_bengkel') && (int) session('bengkel_account_id') === $__u['bengkel_id'])
+                                            : (!session('impersonate_bengkel') && $__u['nostaff'] === session('nostaff'));
+                                    @endphp
+                                    <button type="button"
+                                            class="impersonate-user {{ $__isCurrent ? 'is-current' : '' }}"
+                                            data-nostaff="{{ $__u['nostaff'] }}"
+                                            @if(isset($__u['bengkel_id'])) data-bengkel-id="{{ $__u['bengkel_id'] }}" @endif
+                                            data-search="{{ strtolower($__u['nama'] . ' ' . $__u['nostaff']) }}"
+                                            @disabled($__isCurrent)>
+                                        <span class="impersonate-user-name">{{ $__u['nama'] }}</span>
+                                        <span class="impersonate-user-staff">{{ $__u['nostaff'] }}</span>
+                                    </button>
+                                @endforeach
+                            </div>
+                        </section>
+                    @endforeach
+                @empty
+                    <p class="impersonate-empty">Tiada pengguna aktif.</p>
+                @endforelse
+                <p class="impersonate-empty" id="impersonate-noresult" style="display:none;">Tiada pengguna sepadan.</p>
+            </div>
         </div>
     </div>
 
@@ -224,35 +263,47 @@
             border: 2px solid #101828;
         }
 
-        #impersonate-panel {
-            position: absolute;
-            bottom: 64px;
-            right: 0;
-            width: 280px;
-            background: #fff;
-            border-radius: 14px;
-            box-shadow: 0 20px 45px rgba(16, 24, 40, 0.25);
-            border: 1px solid #eef1f4;
+        #impersonate-modal {
+            position: fixed;
+            inset: 0;
+            z-index: 1000000;
+            background: rgba(16, 24, 40, 0.55);
+            display: flex;
+            align-items: center;
+            justify-content: center;
             padding: 16px;
         }
 
-        #impersonate-panel.hidden {
+        #impersonate-modal.hidden {
             display: none;
         }
 
-        .impersonate-panel-header {
+        .impersonate-modal-card {
+            width: 100%;
+            max-width: 820px;
+            max-height: 85vh;
             display: flex;
-            align-items: center;
+            flex-direction: column;
+            background: #fff;
+            border-radius: 16px;
+            box-shadow: 0 24px 60px rgba(16, 24, 40, 0.35);
+            overflow: hidden;
+        }
+
+        .impersonate-modal-header {
+            display: flex;
+            align-items: flex-start;
             justify-content: space-between;
-            margin-bottom: 12px;
-            font-size: 13px;
+            gap: 12px;
+            padding: 18px 22px 12px;
+            font-size: 15px;
             color: #101828;
         }
 
         #impersonate-close-btn {
             border: none;
             background: transparent;
-            font-size: 18px;
+            font-size: 26px;
             line-height: 1;
             cursor: pointer;
             color: #667085;
@@ -261,30 +312,175 @@
         .impersonate-current {
             font-size: 12.5px;
             color: #667085;
-            margin-bottom: 10px;
+            margin-top: 4px;
         }
 
         .impersonate-current strong {
             color: #101828;
         }
 
-        #impersonate-panel label {
-            display: block;
-            font-size: 11px;
-            font-weight: 700;
-            text-transform: uppercase;
-            color: #667085;
-            margin-bottom: 6px;
+        .impersonate-modal-tools {
+            display: flex;
+            gap: 10px;
+            padding: 0 22px 14px;
+            border-bottom: 1px solid #eef1f4;
         }
 
-        #impersonate-panel input[type="text"],
-        #impersonate-panel select {
-            width: 100%;
-            padding: 8px 10px;
+        .impersonate-modal-tools form {
+            flex: none;
+        }
+
+        #impersonate-search {
+            flex: 1;
+            padding: 9px 12px;
             border: 1px solid #d0d5dd;
             border-radius: 8px;
             font-size: 13px;
-            margin-bottom: 10px;
+        }
+
+        .impersonate-modal-tools .impersonate-btn {
+            width: auto;
+            white-space: nowrap;
+        }
+
+        .impersonate-modules {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 8px;
+            padding: 12px 22px;
+            border-bottom: 1px solid #eef1f4;
+            background: #f9fafb;
+        }
+
+        .impersonate-module-tab {
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            padding: 6px 14px;
+            border: 1px solid #d0d5dd;
+            border-radius: 999px;
+            background: #fff;
+            font-size: 12px;
+            font-weight: 700;
+            letter-spacing: .3px;
+            color: #344054;
+            cursor: pointer;
+        }
+
+        .impersonate-module-tab span {
+            background: #f2f4f7;
+            color: #667085;
+            border-radius: 999px;
+            padding: 0 7px;
+            font-size: 11px;
+        }
+
+        .impersonate-module-tab:hover {
+            border-color: #1d4ed8;
+        }
+
+        .impersonate-module-tab.is-active {
+            background: #1d4ed8;
+            border-color: #1d4ed8;
+            color: #fff;
+        }
+
+        .impersonate-module-tab.is-active span {
+            background: rgba(255, 255, 255, .22);
+            color: #fff;
+        }
+
+        .impersonate-group[hidden] {
+            display: none;
+        }
+
+        /* Module name is only shown on group headings while searching across all modules. */
+        .impersonate-group-module {
+            display: none;
+            font-style: normal;
+            background: #eff4ff;
+            color: #1d4ed8;
+            border-radius: 6px;
+            padding: 1px 8px;
+            font-size: 11px;
+        }
+
+        #impersonate-modal.is-searching .impersonate-group-module {
+            display: inline-block;
+        }
+
+        .impersonate-modal-body {
+            overflow-y: auto;
+            padding: 8px 22px 22px;
+        }
+
+        .impersonate-group h4 {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            margin: 16px 0 8px;
+            font-size: 11.5px;
+            font-weight: 700;
+            text-transform: uppercase;
+            letter-spacing: .3px;
+            color: #344054;
+        }
+
+        .impersonate-group h4 span {
+            background: #f2f4f7;
+            color: #667085;
+            border-radius: 999px;
+            padding: 1px 8px;
+            font-size: 11px;
+        }
+
+        .impersonate-users {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(230px, 1fr));
+            gap: 8px;
+        }
+
+        .impersonate-user {
+            display: flex;
+            flex-direction: column;
+            align-items: flex-start;
+            gap: 2px;
+            text-align: left;
+            padding: 9px 12px;
+            border: 1px solid #e4e7ec;
+            border-radius: 10px;
+            background: #fff;
+            cursor: pointer;
+            transition: border-color .15s, background .15s;
+        }
+
+        .impersonate-user:hover:not(:disabled) {
+            border-color: #1d4ed8;
+            background: #eff4ff;
+        }
+
+        .impersonate-user.is-current {
+            background: #ecfdf3;
+            border-color: #abefc6;
+            cursor: default;
+        }
+
+        .impersonate-user-name {
+            font-size: 13px;
+            font-weight: 600;
+            color: #101828;
+        }
+
+        .impersonate-user-staff {
+            font-size: 11.5px;
+            color: #667085;
+        }
+
+        .impersonate-empty {
+            padding: 24px 0;
+            text-align: center;
+            color: #667085;
+            font-size: 13px;
         }
 
         .impersonate-btn {
@@ -313,20 +509,91 @@
         (function () {
             const toggleBtn = document.getElementById('impersonate-toggle-btn');
             const closeBtn = document.getElementById('impersonate-close-btn');
-            const panel = document.getElementById('impersonate-panel');
+            const modal = document.getElementById('impersonate-modal');
+            const search = document.getElementById('impersonate-search');
+            const form = document.getElementById('impersonate-form');
+            const input = document.getElementById('impersonate-nostaff');
+            const noResult = document.getElementById('impersonate-noresult');
 
-            toggleBtn?.addEventListener('click', function () {
-                panel.classList.toggle('hidden');
+            const tabs = modal.querySelectorAll('.impersonate-module-tab');
+            let activeModule = tabs.length ? tabs[0].dataset.module : null;
+
+            function selectModule(name) {
+                activeModule = name;
+                tabs.forEach(function (t) {
+                    t.classList.toggle('is-active', t.dataset.module === name);
+                });
+                filter();
+                modal.querySelector('.impersonate-modal-body').scrollTop = 0;
+            }
+
+            function openModal() {
+                modal.classList.remove('hidden');
+                search.value = '';
+                filter();
+                setTimeout(() => search.focus(), 50);
+            }
+
+            function closeModal() {
+                modal.classList.add('hidden');
+            }
+
+            // No search text: show only the chosen module. With search text: search every module.
+            function filter() {
+                const q = search.value.trim().toLowerCase();
+                let any = false;
+
+                modal.classList.toggle('is-searching', q !== '');
+
+                modal.querySelectorAll('.impersonate-group').forEach(function (group) {
+                    const inModule = q !== '' || group.dataset.module === activeModule;
+                    let visible = 0;
+
+                    group.querySelectorAll('.impersonate-user').forEach(function (btn) {
+                        const show = !q || btn.dataset.search.includes(q);
+                        btn.style.display = show ? '' : 'none';
+                        if (show) visible++;
+                    });
+
+                    const showGroup = inModule && visible > 0;
+                    group.hidden = !showGroup;
+                    if (showGroup) any = true;
+                });
+
+                noResult.style.display = any ? 'none' : '';
+            }
+
+            tabs.forEach(function (t) {
+                t.addEventListener('click', function () {
+                    search.value = '';
+                    selectModule(t.dataset.module);
+                });
             });
 
-            closeBtn?.addEventListener('click', function () {
-                panel.classList.add('hidden');
+            toggleBtn?.addEventListener('click', openModal);
+            closeBtn?.addEventListener('click', closeModal);
+            search?.addEventListener('input', filter);
+
+            // Click on the dark backdrop closes the modal.
+            modal?.addEventListener('mousedown', function (event) {
+                if (event.target === modal) closeModal();
             });
 
-            document.addEventListener('click', function (event) {
-                if (!panel || panel.classList.contains('hidden')) return;
-                if (panel.contains(event.target) || toggleBtn.contains(event.target)) return;
-                panel.classList.add('hidden');
+            document.addEventListener('keydown', function (event) {
+                if (event.key === 'Escape' && !modal.classList.contains('hidden')) closeModal();
+            });
+
+            modal?.querySelectorAll('.impersonate-user:not(:disabled)').forEach(function (btn) {
+                btn.addEventListener('click', function () {
+                    if (btn.dataset.bengkelId) {
+                        document.getElementById('impersonate-bengkel-id').value = btn.dataset.bengkelId;
+                        document.getElementById('impersonate-bengkel-form').submit();
+                        return;
+                    }
+
+                    input.value = btn.dataset.nostaff;
+                    form.submit();
+                });
             });
         })();
     </script>
