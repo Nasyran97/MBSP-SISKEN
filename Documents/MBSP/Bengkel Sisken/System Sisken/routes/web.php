@@ -57,6 +57,7 @@ Route::post('/bengkel/logout', [BengkelPortalController::class, 'logout'])->name
 Route::middleware(['check.bengkel', 'nocache'])->group(function () {
     Route::get('/bengkel/portal', [BengkelPortalController::class, 'portal'])->name('bengkel-portal');
     Route::get('/bengkel/penyelenggaraan', [BengkelPortalController::class, 'penyelenggaraanList'])->name('bengkel-penyelenggaraan');
+    Route::get('/bengkel/penyelenggaraan/{id}/arahan-kerja', [BengkelPortalController::class, 'arahanKerjaPdf'])->name('bengkel-penyelenggaraan.arahan-kerja');
     Route::post('/bengkel/penyelenggaraan/{id}/terima', [BengkelPortalController::class, 'terima'])->name('bengkel-penyelenggaraan.terima');
     Route::post('/bengkel/penyelenggaraan/{id}/sebut-harga', [BengkelPortalController::class, 'sebutHarga'])->name('bengkel-penyelenggaraan.sebut-harga');
 });
@@ -378,6 +379,7 @@ Route::middleware(['check.login', 'nocache'])->group(function () {
     Route::get('/penyelenggaraan/{id}/sebut-harga', [PenyelenggaraanController::class, 'sebutHargaShow'])->name('penyelenggaraan-sebut-harga-show');
     Route::post('/penyelenggaraan/{id}/sebut-harga-decision', [PenyelenggaraanController::class, 'sebutHargaDecision'])->name('penyelenggaraan-sebut-harga-decision');
     Route::post('/penyelenggaraan/{id}/jurutera-decision', [PenyelenggaraanController::class, 'masterDecision'])->name('penyelenggaraan-jurutera-decision');
+    Route::get('/penyelenggaraan/{id}/arahan-kerja', [PenyelenggaraanController::class, 'arahanKerjaPdf'])->name('penyelenggaraan-arahan-kerja');
     Route::get('/penyelenggaraan-alat-ganti-options', [PenyelenggaraanController::class, 'alatGantiOptions'])->name('penyelenggaraan-alat-ganti-options');
     Route::get('/penyelenggaraan-alat-ganti-search', [PenyelenggaraanController::class, 'alatGantiSearch'])->name('penyelenggaraan-alat-ganti-search');
     Route::post('/penyelenggaraan/{id}/mark-done', [PenyelenggaraanController::class, 'markDone'])->name('penyelenggaraan-mark-done');

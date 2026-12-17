@@ -210,7 +210,10 @@
                             $alatOpen = $alatReq && in_array($alatReq['status'], ['DIMINTA', 'DITERIMA', 'SEDIA'], true);
                             $canAlatRow = !$isDeletedRow
                                 && $status === 'IN PROGRESS'
+                                && $rowMode !== 'LUAR' // bengkel panel luar does not use alat ganti
                                 && ($isSuperAdmin || $isLeaderOfAssignedGroup || $isAssignedIndividualSelf);
+                            // Arahan Kerja PDF: bengkel panel luar, dalam proses, after the Pegawai Jurutera's kelulusan.
+                            $canArahanPdfRow = !$isDeletedRow && $rowMode === 'LUAR' && $status === 'IN PROGRESS' && !empty($noArahanKerja);
                             // Kerja selesai only after any alat ganti request is confirmed memuaskan.
                             $canMarkDoneRow = $canMarkDoneRow && !$alatOpen;
                             $alatLabel = match($alatReq['status'] ?? null) {
@@ -497,6 +500,18 @@
                                                 </svg>
                                             </button>
                                         </form>
+                                    @endif
+
+                                    @if($canArahanPdfRow)
+                                        <a href="{{ route('penyelenggaraan-arahan-kerja', $id) }}"
+                                           target="_blank" rel="noopener"
+                                           class="action-btn info-btn"
+                                           title="Arahan Kerja (PDF)">
+                                            <svg width="16" height="16" viewBox="0 0 24 24" fill="none">
+                                                <path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8l-5-5ZM14 3v5h5M9 13h6M9 17h6"
+                                                      stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" />
+                                            </svg>
+                                        </a>
                                     @endif
 
                                     @if($canAlatRow)

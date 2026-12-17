@@ -1135,6 +1135,17 @@ class PenyelenggaraanController extends Controller
     }
 
     // Searchable alat ganti list for the Job Controller's info panel.
+    // Arahan Kerja PDF for an approved bengkel-panel job (details as saved after the Pegawai Jurutera's kelulusan).
+    public function arahanKerjaPdf($id)
+    {
+        $this->getCurrentUser();
+
+        $job = \App\Helpers\ArahanKerjaPdf::load($id);
+        abort_unless($job, 404, 'Arahan kerja tidak dijumpai.');
+
+        return \App\Helpers\ArahanKerjaPdf::download($job);
+    }
+
     // Full active alat ganti list (with stock) for the mekanik request modal. Loaded on demand,
     // not embedded in the list page (thousands of rows slowed every page load).
     public function alatGantiOptions()

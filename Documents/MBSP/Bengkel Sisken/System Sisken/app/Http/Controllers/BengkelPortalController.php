@@ -195,6 +195,26 @@ class BengkelPortalController extends Controller
             ->first();
     }
 
+    // The bengkel prints the Arahan Kerja to attach to its invoice (own jobs only).
+    public function arahanKerjaPdf($id)
+    {
+        abort_unless($this->ownJobAnyStatus($id), 404, 'Arahan kerja tidak dijumpai.');
+
+        $job = \App\Helpers\ArahanKerjaPdf::load($id);
+        abort_unless($job, 404, 'Arahan kerja tidak dijumpai.');
+
+        return \App\Helpers\ArahanKerjaPdf::download($job);
+    }
+
+    private function ownJobAnyStatus($id)
+    {
+        return DB::connection('oracle')
+            ->table('PENYELENGGARAAN_VEHICLE')
+            ->where('ID', $id)
+            ->where('BENGKEL_PANEL_ID', session('bengkel_panel_id'))
+            ->exists();
+    }
+
     public function terima($id)
     {
         $job = $this->ownJob($id);
