@@ -213,7 +213,7 @@
                                 && $rowMode !== 'LUAR' // bengkel panel luar does not use alat ganti
                                 && ($isSuperAdmin || $isLeaderOfAssignedGroup || $isAssignedIndividualSelf);
                             // Arahan Kerja PDF: bengkel panel luar, dalam proses, after the Pegawai Jurutera's kelulusan.
-                            $canArahanPdfRow = !$isDeletedRow && $rowMode === 'LUAR' && $status === 'IN PROGRESS' && !empty($noArahanKerja);
+                            $canArahanPdfRow = !$isDeletedRow && $rowMode === 'LUAR' && in_array($status, ['IN PROGRESS','COMPLETED','COMPLETE','SELESAI'], true) && !empty($noArahanKerja);
                             // Kerja selesai only after any alat ganti request is confirmed memuaskan.
                             $canMarkDoneRow = $canMarkDoneRow && !$alatOpen;
                             $alatLabel = match($alatReq['status'] ?? null) {

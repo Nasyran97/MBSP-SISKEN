@@ -140,7 +140,7 @@
                                     <button type="button" class="act-btn act-info" title="Maklumat" data-info="{{ json_encode($info) }}">
                                         <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><path d="M12 16v-4M12 8h.01"/></svg>
                                     </button>
-                                    @if(!$done && $row->NO_ARAHAN_KERJA)
+                                    @if($row->NO_ARAHAN_KERJA)
                                         <a href="{{ route('bengkel-penyelenggaraan.arahan-kerja', $row->ID) }}" target="_blank" rel="noopener"
                                            class="act-btn act-info" title="Arahan Kerja (PDF)">
                                             <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8l-5-5ZM14 3v5h5M9 13h6M9 17h6"/></svg>
