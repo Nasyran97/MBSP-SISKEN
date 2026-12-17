@@ -378,6 +378,7 @@ Route::middleware(['check.login', 'nocache'])->group(function () {
     Route::get('/penyelenggaraan/{id}/sebut-harga', [PenyelenggaraanController::class, 'sebutHargaShow'])->name('penyelenggaraan-sebut-harga-show');
     Route::post('/penyelenggaraan/{id}/sebut-harga-decision', [PenyelenggaraanController::class, 'sebutHargaDecision'])->name('penyelenggaraan-sebut-harga-decision');
     Route::post('/penyelenggaraan/{id}/jurutera-decision', [PenyelenggaraanController::class, 'masterDecision'])->name('penyelenggaraan-jurutera-decision');
+    Route::get('/penyelenggaraan-alat-ganti-options', [PenyelenggaraanController::class, 'alatGantiOptions'])->name('penyelenggaraan-alat-ganti-options');
     Route::get('/penyelenggaraan-alat-ganti-search', [PenyelenggaraanController::class, 'alatGantiSearch'])->name('penyelenggaraan-alat-ganti-search');
     Route::post('/penyelenggaraan/{id}/mark-done', [PenyelenggaraanController::class, 'markDone'])->name('penyelenggaraan-mark-done');
 

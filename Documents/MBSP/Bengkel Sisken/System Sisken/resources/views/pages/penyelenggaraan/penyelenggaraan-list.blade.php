@@ -1967,7 +1967,21 @@
 const breakdownModalMaps = {};
 
 // ---- Alat ganti (Ketua Mekanik <-> Pegawai Stor) ----
-const alatGantiOptions = @json($alatGantiOptions);
+let alatGantiOptions = [];
+let alatGantiPromise = null;
+// Fetched on demand (not embedded in the page HTML): the table has thousands of rows.
+function loadAlatGantiOptions() {
+    if (!alatGantiPromise) {
+        alatGantiPromise = fetch(@json(route('penyelenggaraan-alat-ganti-options')), {
+            headers: { 'Accept': 'application/json', 'X-Requested-With': 'XMLHttpRequest' },
+            credentials: 'same-origin'
+        }).then(function (r) { return r.ok ? r.json() : []; })
+          .then(function (d) { alatGantiOptions = d; return d; })
+          .catch(function () { alatGantiPromise = null; return []; });
+    }
+    return alatGantiPromise;
+}
+if ('requestIdleCallback' in window) { requestIdleCallback(loadAlatGantiOptions); } else { setTimeout(loadAlatGantiOptions, 1500); }
 const alatRequestUrl = @json(route('penyelenggaraan-alat-request-store', ['id' => '__ID__']));
 const alatSatisfyUrl = @json(route('penyelenggaraan-alat-request-satisfy', ['id' => '__ID__']));
 
@@ -2026,6 +2040,7 @@ function openAlatGanti(jobId, req) {
 }
 
 function requestAlatGanti(jobId, isAdd) {
+    loadAlatGantiOptions();
     const rowHtml = function () {
         return '<div class="alat-row">' +
             '<div class="ac-combo">' +

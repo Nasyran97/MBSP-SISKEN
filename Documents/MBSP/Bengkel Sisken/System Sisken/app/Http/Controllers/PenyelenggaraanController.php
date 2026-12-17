@@ -256,15 +256,6 @@ class PenyelenggaraanController extends Controller
             $penyelenggaraan->map(fn ($r) => $r->ID ?? $r->id)->filter()->values()->all()
         );
 
-        $alatGantiOptions = DB::connection('oracle')
-            ->table('ALAT_GANTI')
-            ->select(DB::raw('ID as "ID"'), DB::raw('NAME as "NAME"'), DB::raw('QUANTITY as "QUANTITY"'))
-            ->whereRaw("UPPER(STATUS_DATA) = 'ACTIVE'")
-            ->orderBy('NAME')
-            ->get()
-            ->map(fn ($a) => ['id' => $a->ID ?? $a->id, 'name' => $a->NAME ?? $a->name, 'stok' => (int) ($a->QUANTITY ?? $a->quantity ?? 0)])
-            ->values();
-
         // All kategori (incl. deleted) so saved assessments still show their names; the modal only lists active ones.
         $kategoriSelenggara = DB::connection('oracle')
             ->table('KATEGORI_SELENGGARA')
@@ -279,7 +270,6 @@ class PenyelenggaraanController extends Controller
         return view('pages.penyelenggaraan.penyelenggaraan-list', [
             'kategoriSelenggara' => $kategoriSelenggara,
             'alatRequestMap' => $alatRequestMap,
-            'alatGantiOptions' => $alatGantiOptions,
             'jcKategori' => $jcKategori,
             'canApprovePj' => $isSuperAdmin || $this->hasUserModuleRole($currentUser, 'PENYELENGGARAAN', self::ROLE_PJ),
             'canApproveJurutera' => $isPegawaiJurutera,
@@ -1145,6 +1135,24 @@ class PenyelenggaraanController extends Controller
     }
 
     // Searchable alat ganti list for the Job Controller's info panel.
+    // Full active alat ganti list (with stock) for the mekanik request modal. Loaded on demand,
+    // not embedded in the list page (thousands of rows slowed every page load).
+    public function alatGantiOptions()
+    {
+        $this->getCurrentUser();
+
+        $items = DB::connection('oracle')
+            ->table('ALAT_GANTI')
+            ->select(DB::raw('ID as "ID"'), DB::raw('NAME as "NAME"'), DB::raw('QUANTITY as "QUANTITY"'))
+            ->whereRaw("UPPER(STATUS_DATA) = 'ACTIVE'")
+            ->orderBy('NAME')
+            ->get()
+            ->map(fn ($a) => ['id' => $a->ID ?? $a->id, 'name' => $a->NAME ?? $a->name, 'stok' => (int) ($a->QUANTITY ?? $a->quantity ?? 0)])
+            ->values();
+
+        return response()->json($items);
+    }
+
     public function alatGantiSearch(Request $request)
     {
         $currentUser = $this->getCurrentUser();
